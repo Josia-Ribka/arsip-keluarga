@@ -1,6 +1,6 @@
 // Arsip Keluarga: cache the app shell for instant, offline opening.
 // Documents themselves are never cached here (they stay encrypted in IndexedDB / Drive).
-const CACHE = 'arsip-v2';
+const CACHE = 'arsip-v3';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener('activate', e => {
