@@ -4,7 +4,15 @@ A 3D civilization simulator that runs in the browser. Fifty villagers live on a 
 
 Built with React 19, Three.js (via @react-three/fiber and drei), TypeScript and zustand. Claude can optionally supply character intelligence.
 
-## Run it
+## Run it (no technical knowledge needed)
+
+1. Install **Node.js** (the "LTS" version) from https://nodejs.org/.
+2. Download the game: https://github.com/Josia-Ribka/arsip-keluarga/archive/refs/heads/claude/great-lamport-s7unb7.zip and unzip it.
+3. Open the `civsim` folder and double-click **Start Game (Windows).bat** or **Start Game (Mac).command**.
+   The first start downloads the game's parts (a minute or two), then your browser opens the game.
+   Keep the small black window open while you play; close it to stop.
+
+## Run it (developers)
 
 ```bash
 cd civsim
