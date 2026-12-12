@@ -144,6 +144,14 @@ export function SettingsPanel() {
         Requests use low effort with structured output, and opt into server-side fallback so a declined request is retried on a fallback model.
       </div>
 
+      <h2>Divine powers</h2>
+      <div className="form-row">
+        <label className="toggle" style={{ minWidth: 0 }}>
+          <input type="checkbox" checked={host.birthPause} onChange={(e) => host.setBirthPause(e.target.checked)} />
+          <span>Stop time at each birth (and each newcomer) so I can choose their talent. When off, fate chooses.</span>
+        </label>
+      </div>
+
       <h2>World</h2>
       <div className="form-row">
         <label>Saved</label>

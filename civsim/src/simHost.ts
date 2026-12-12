@@ -8,6 +8,15 @@ type Listener = () => void;
 
 /** Owns the World instance, drives it from the render loop, notifies the React UI at a
  * throttled rate and persists the world to localStorage. */
+function loadBirthPause() {
+  try {
+    const v = localStorage.getItem('aldermoor.pref.birthPause');
+    return v ? (JSON.parse(v) as boolean) : true;
+  } catch {
+    return true;
+  }
+}
+
 class SimHost {
   world: World;
   speed = 1;
@@ -36,6 +45,7 @@ class SimHost {
 
   private attach() {
     this.unsub?.();
+    this.world.fateTalents = !this.birthPause;
     this.unsub = this.world.on((e) => {
       if (e.kind === 'log') for (const l of this.logListeners) l(e.entry);
       else if (e.kind === 'lightning') for (const l of this.lightningListeners) l(e.x, e.z);
@@ -88,8 +98,34 @@ class SimHost {
     return this.world.serialize();
   }
 
+  /** Whether time stops at each birth (and newcomer) so the god can pick a talent. */
+  birthPause = loadBirthPause();
+
+  /** A villager whose talent the god must choose before time moves on. */
+  awaitingGod() {
+    if (!this.birthPause) return null;
+    const d = this.world.state.divine;
+    if (!d) return null;
+    for (const id of d.pendingTalents) {
+      const a = this.world.agent(id);
+      if (a && !a.talent) return a;
+    }
+    return null;
+  }
+
+  setBirthPause(on: boolean) {
+    this.birthPause = on;
+    this.world.fateTalents = !on;
+    try {
+      localStorage.setItem('aldermoor.pref.birthPause', JSON.stringify(on));
+    } catch {
+      /* storage unavailable */
+    }
+    this.notify();
+  }
+
   step(realDt: number) {
-    if (!this.paused) this.world.advance(realDt, this.speed);
+    if (!this.paused && !this.awaitingGod()) this.world.advance(realDt, this.speed, () => this.awaitingGod() != null);
     this.uiAccum += realDt;
     if (this.uiAccum > 0.2) {
       this.uiAccum = 0;

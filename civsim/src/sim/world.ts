@@ -11,7 +11,8 @@ import type {
   ResourceNode, Season, Weather, WorldState,
 } from './types';
 import { RESOURCES } from './types';
-import { cleanupAction, updateAgent } from './ai';
+import { beachSpot, cleanupAction, updateAgent } from './ai';
+import { TALENTS, applyTalentJob, divineHour, divineState, drainMult, earnMult, fateTalent, harvestMult, healthDelta, isFeverish } from './divine';
 import { updateConversations } from './social';
 import { describePersonality } from './thoughts';
 
@@ -38,6 +39,8 @@ export class World {
   traffic = new Float32Array(WORLD_SIZE * WORLD_SIZE);
   trafficVersion = 0;
   listeners = new Set<(e: WorldEvent) => void>();
+  /** When true, newborns receive a random talent instead of waiting for the god to choose. */
+  fateTalents = false;
   private agentIndex = new Map<number, Agent>();
   private buildingIndex = new Map<number, Building>();
   private nodeIndex = new Map<number, ResourceNode>();
@@ -49,6 +52,7 @@ export class World {
     this.pf = new Pathfinder(new Uint8Array(this.baseGrid));
     this.rng = new RNG(state.rng);
     this.reindex();
+    divineState(this);
     for (const b of state.buildings) this.markGrid(b);
     if (state.traffic) {
       try {
@@ -178,7 +182,7 @@ export class World {
     if (homeless) this.log('society', `${homeless} settlers have no roof over their heads yet. Building houses is the first priority.`, undefined, undefined, true);
   }
 
-  private makeAgent(name: string, family: string, occupation: Occupation): Agent {
+  makeAgent(name: string, family: string, occupation: Occupation): Agent {
     const r = this.rng;
     const t = () => clamp(r.gauss(0.5, 0.22), 0.03, 0.97);
     const personality = { openness: t(), conscientiousness: t(), extraversion: t(), agreeableness: t(), neuroticism: t() };
@@ -301,19 +305,23 @@ export class World {
       ['merchant', pop / 12 - count('merchant') + a.personality.extraversion * 0.5],
     ];
     want.sort((x, y) => y[1] - x[1]);
-    const job = this.rng.chance(0.3) ? a.occupation : want[0][0];
+    let job = this.rng.chance(0.3) ? a.occupation : want[0][0];
     a.occupation = job;
     a.appearance.shirt = OCCUPATIONS[job].color;
     a.appearance.hat = OCCUPATIONS[job].hat;
+    const gifted = applyTalentJob(this, a);
+    job = a.occupation;
     a.wake = Math.round(5 + (1 - a.personality.conscientiousness) * 2 + this.rng.next());
     a.sleep = Math.min(23.5, 21 + a.personality.extraversion * 2);
     a.coins = 10;
     a.bio = describePersonality(a);
-    this.log('life', `${a.name} ${a.family} comes of age and becomes a ${OCCUPATIONS[job].title.toLowerCase()}.`, [a.id], [a.x, a.z], true);
+    const gift = a.talent ? TALENTS[a.talent] : null;
+    const how = gift ? (gifted ? `, true to their gift (${gift.name.toLowerCase()}), becomes a` : ` with a gift (${gift.name.toLowerCase()}) and becomes a`) : ' and becomes a';
+    this.log('life', `${a.name} ${a.family} comes of age${how} ${OCCUPATIONS[job].title.toLowerCase()}.`, [a.id], [a.x, a.z], true);
     this.remember(a, `I am grown up now: a ${OCCUPATIONS[job].title.toLowerCase()}!`, 0.8);
   }
 
-  private die(a: Agent) {
+  die(a: Agent, epitaph?: string) {
     const s = this.state;
     cleanupAction(this, a);
     s.agents = s.agents.filter((x) => x !== a);
@@ -336,7 +344,7 @@ export class World {
     }
     s.deaths++;
     const mourners = s.agents.filter((o) => (o.relationships[a.id]?.affinity ?? 0) > 35).length;
-    this.log('life', `${a.name} ${a.family} has passed away peacefully at the age of ${a.age}. ${mourners} villagers mourn.`, partner ? [partner.id] : undefined, [a.x, a.z], true);
+    this.log('life', `${epitaph ?? `${a.name} ${a.family} has passed away peacefully at the age of ${a.age}.`} ${mourners === 1 ? '1 villager mourns' : `${mourners} villagers mourn`}.`, partner ? [partner.id] : undefined, [a.x, a.z], true);
   }
 
   private generateNodes() {
@@ -563,7 +571,7 @@ export class World {
   sell(a: Agent, res: Resource, qty: number): number {
     if (qty <= 0 || !this.accepts(res)) return 0;
     const e = this.state.economy;
-    const pay = this.payFor(res, qty);
+    const pay = Math.round(this.payFor(res, qty) * earnMult(a) * 10) / 10;
     e.treasury -= pay;
     e.stock[res] += qty;
     e.produced[res] += qty;
@@ -606,7 +614,7 @@ export class World {
 
   wage(a: Agent, amount: number) {
     const e = this.state.economy;
-    const pay = Math.min(amount, e.treasury * 0.05);
+    const pay = Math.min(amount * earnMult(a), e.treasury * 0.05);
     if (pay <= 0) return;
     e.treasury -= pay;
     a.coins += pay;
@@ -917,9 +925,11 @@ export class World {
   // ---------------------------------------------------------------- main loop
 
   /** Advance by a real-time delta at the given speed multiplier. */
-  advance(realDt: number, speed: number) {
+  /** Advance the simulation. Stops early (returning false) as soon as `halt` says so, e.g. a birth awaiting the god. */
+  advance(realDt: number, speed: number, halt?: () => boolean) {
     let total = Math.min(realDt, 0.25) * MINUTES_PER_SECOND * speed;
     while (total > 0) {
+      if (halt?.()) break;
       const dt = Math.min(total, 1.5);
       this.tick(dt);
       total -= dt;
@@ -958,12 +968,13 @@ export class World {
     const act = a.action;
     const asleep = (act?.type === 'sleep' || act?.type === 'recover') && act.phase === 'work';
     const working = act && act.phase === 'work' && ['gather', 'build', 'farm', 'craft', 'haul'].includes(act.type);
-    n.satiety -= (asleep ? 2.0 : working ? 5.8 : 4.6) * h;
+    const drain = drainMult(a);
+    n.satiety -= (asleep ? 2.0 : working ? 5.8 : 4.6) * h * drain;
     if (asleep) {
       const atHome = a.inside != null && a.inside === a.homeId;
       n.energy += (atHome ? 15 : a.inside != null ? 12.5 : 10.5) * h;
     } else {
-      n.energy -= (working ? 5.6 : 4.1) * h * (a.sick ? 1.4 : 1);
+      n.energy -= (working ? 5.6 : 4.1) * h * (a.sick ? 1.4 : 1) * drain;
     }
     if (act?.type !== 'chat') n.social -= (1.8 + 4.4 * a.personality.extraversion) * h;
     // Comfort depends on shelter, weather, season and the campfire.
@@ -988,13 +999,14 @@ export class World {
     if (n.energy < 4) dh -= 4;
     if (n.comfort < 8) dh -= 2.5;
     if (asleep) dh += 2;
+    if (a.divine) dh += healthDelta(this, a);
     n.health += dh * h;
     for (const k of ['satiety', 'energy', 'social', 'comfort', 'health'] as const) n[k] = clamp(n[k], 0, 100);
     if (!a.sick && n.health < 25) {
       a.sick = true;
       this.log('life', `${a.name} has fallen ill and needs rest.`, [a.id], [a.x, a.z]);
       this.remember(a, 'I fell ill. Everything aches.', -0.7);
-    } else if (a.sick && n.health > 60) {
+    } else if (a.sick && n.health > 60 && !isFeverish(a)) {
       a.sick = false;
       this.log('life', `${a.name} has recovered.`, [a.id]);
     }
@@ -1029,7 +1041,7 @@ export class World {
         else if (next === 'clear' && prev !== 'cloudy') this.log('weather', 'The skies clear up.');
         else this.log('weather', `${WEATHER_LABEL[next]} skies.`);
       }
-      s.weatherTarget = WEATHER_INTENSITY[s.weather];
+      this.applyWeatherTarget();
     }
     const k = Math.min(1, dt / 45);
     s.weatherIntensity = lerp(s.weatherIntensity, s.weatherTarget, k);
@@ -1050,6 +1062,10 @@ export class World {
     }
   }
 
+  applyWeatherTarget() {
+    this.state.weatherTarget = WEATHER_INTENSITY[this.state.weather];
+  }
+
   private onHour() {
     const s = this.state;
     const hour = Math.round(this.hour) % 24;
@@ -1061,6 +1077,7 @@ export class World {
       if (n.amount >= n.max) continue;
       let g = n.regrow / 24;
       if (n.kind === 'berry' || n.kind === 'tree') g *= seasonGrowth;
+      if (n.kind === 'berry') g *= harvestMult(this);
       if (n.kind === 'fish' && this.has('lighthouse')) g *= 1.4;
       const before = n.amount;
       n.amount = Math.min(n.max, n.amount + g);
@@ -1074,6 +1091,7 @@ export class World {
       let g = (1 / 26) * cropRate;
       if (this.isRaining && s.weather !== 'snow') g *= 1.35;
       if (this.has('well')) g *= 1.4;
+      g *= harvestMult(this);
       b.crop = Math.min(1, b.crop + g);
     }
     this.updatePrices();
@@ -1082,6 +1100,7 @@ export class World {
       for (let i = 0; i < t.length; i++) if (t[i] > 0) t[i] *= 0.985;
       this.trafficVersion++;
     }
+    divineHour(this);
     if (hour === 18) this.burnFirewood();
     if (hour === 6) this.familyLife();
     if (hour === 0) this.onNewDay();
@@ -1119,6 +1138,32 @@ export class World {
     }
   }
 
+  /** A stranger arrives by boat (summoned by the god). Returns null when the island is full. */
+  spawnNewcomer(): Agent | null {
+    const s = this.state;
+    if (s.agents.length >= MAX_POPULATION) return null;
+    const r = this.rng;
+    const living = new Set(s.agents.map((a) => a.name));
+    const free = FIRST_NAMES.filter((n) => !living.has(n));
+    const name = free.length ? r.pick(free) : this.babyName();
+    const family = r.pick(FAMILY_NAMES);
+    const jobs = JOB_MIX.map(([o]) => o);
+    const a = this.makeAgent(name, family, r.pick(jobs));
+    a.age = r.int(18, 40);
+    a.born = s.time - a.age * DAYS_PER_YEAR * DAY;
+    a.coins = Math.round(r.range(8, 25));
+    a.thought = 'So this is the island. I hope they will welcome me.';
+    const spot = beachSpot(this, a) ?? { x: 0, z: 0 };
+    a.x = spot.x;
+    a.z = spot.z;
+    const cap = BUILDINGS.house.capacity!;
+    const house = s.buildings.find((b) => b.type === 'house' && b.built && b.residents.length < cap);
+    if (house) this.assignHome(a, house);
+    a.bio = `Arrived by boat on day ${this.day}. ${describePersonality(a)}`;
+    this.agentIndex.set(a.id, a);
+    return a;
+  }
+
   /** Couples with room at home may welcome a child. Founders grow older; children grow up. */
   private familyLife() {
     const s = this.state;
@@ -1140,6 +1185,8 @@ export class World {
         this.log('life', `${a.name} and ${p.name} welcome a baby: ${baby.name} ${baby.family}!`, [a.id, p.id, baby.id], [home.x, home.z], true);
         this.remember(a, `Our child ${baby.name} was born!`, 1, baby.id);
         this.remember(p, `Our child ${baby.name} was born!`, 1, baby.id);
+        if (this.fateTalents) fateTalent(this, baby);
+        else divineState(this).pendingTalents.push(baby.id);
         if (s.agents.length >= MAX_POPULATION) break;
       }
     }

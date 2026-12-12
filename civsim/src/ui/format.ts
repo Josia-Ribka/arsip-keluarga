@@ -14,6 +14,7 @@ export function stamp(t: number) {
 
 export const CAT_ICON: Record<LogCat, string> = {
   work: '🔨',
+  divine: '✨',
   social: '💬',
   economy: '🪙',
   build: '🏗️',
@@ -27,6 +28,7 @@ export const CAT_ICON: Record<LogCat, string> = {
 
 export const CAT_LABEL: Record<LogCat, string> = {
   work: 'Work',
+  divine: 'Divine',
   social: 'Social',
   economy: 'Economy',
   build: 'Building',

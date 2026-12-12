@@ -28,7 +28,7 @@ export type BuildingType =
 export type NodeKind = 'tree' | 'rock' | 'berry' | 'fish';
 export type Weather = 'clear' | 'cloudy' | 'rain' | 'storm' | 'fog' | 'snow';
 export type Season = 'spring' | 'summer' | 'autumn' | 'winter';
-export type LogCat = 'work' | 'social' | 'economy' | 'build' | 'society' | 'discovery' | 'weather' | 'drama' | 'life' | 'mind';
+export type LogCat = 'work' | 'social' | 'economy' | 'build' | 'society' | 'discovery' | 'weather' | 'drama' | 'life' | 'mind' | 'divine';
 
 export interface Personality {
   openness: number;
@@ -102,6 +102,32 @@ export interface Action {
   mode?: string; // sub-mode, e.g. 'harvest', 'stock', 'self'
 }
 
+export type Talent =
+  | 'greenThumb'
+  | 'forester'
+  | 'stonehand'
+  | 'seaborn'
+  | 'masterBuilder'
+  | 'craftsman'
+  | 'scholar'
+  | 'wanderer'
+  | 'silverTongue'
+  | 'leader'
+  | 'kindSoul';
+
+/** The god's lingering influences on one villager. Everything here acts gradually. */
+export interface DivineInfluence {
+  luck?: number; // -2 cursed .. 2 blessed
+  difficulty?: number; // -1 easy, 0 normal, 1 hard, 2 harsh
+  prosperity?: number; // -2 fortune drains away .. 2 fortune flows in
+  heart?: Partial<Record<keyof Personality, number>>; // personality targets the soul drifts towards
+  bonds?: Record<number, 1 | -1>; // drawn towards (1) or turned against (-1) another villager
+  plague?: { stage: 'incubating' | 'sick'; at: number; until?: number };
+  immuneUntil?: number;
+  healingUntil?: number;
+  healingStarted?: number;
+}
+
 export interface Appearance {
   skin: string;
   hair: string;
@@ -159,6 +185,8 @@ export interface Agent {
   child: boolean;
   born: number; // game minute of birth (negative for founders)
   parents?: number[];
+  talent?: Talent;
+  divine?: DivineInfluence;
 }
 
 export interface Building {
@@ -273,4 +301,16 @@ export interface WorldState {
   traffic: string; // base64 Uint8 desire-path map (saved form)
   deaths: number;
   births: number;
+  divine?: WorldDivine;
+}
+
+/** Village-wide divine state (optional so older saves keep loading). */
+export interface WorldDivine {
+  pendingTalents: number[]; // newborns / newcomers waiting for the god to choose a talent
+  weatherWish?: { weather: Weather; at: number };
+  harvest?: { mult: number; until: number };
+  festival?: { start: number; end: number; begun?: boolean };
+  arrivals: { at: number }[];
+  omens: { t: number; text: string; about?: number }[];
+  acts: number;
 }

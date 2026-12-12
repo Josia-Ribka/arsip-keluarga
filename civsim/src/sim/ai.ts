@@ -1,5 +1,6 @@
 import { BUILDINGS, CARRY, OCCUPATIONS } from './data';
 import { clamp } from './rng';
+import { festivalActive, luckyUnit } from './divine';
 import { endConversationFor, tryStartConversation } from './social';
 import { musing, thoughtLine } from './thoughts';
 import type { Action, ActionType, Agent, Building, NodeKind, Resource } from './types';
@@ -210,7 +211,7 @@ export function compass(x: number, z: number) {
   return dirs[(Math.round(ang / (Math.PI / 4)) + 8) % 8];
 }
 
-function beachSpot(w: World, a: Agent) {
+export function beachSpot(w: World, a: Agent) {
   let best: { x: number; z: number } | null = null;
   let bd = Infinity;
   for (let k = 0; k < 30; k++) {
@@ -238,6 +239,8 @@ function chooseChatPartner(w: World, a: Agent): Agent | undefined {
     if (aff < -25 && a.personality.agreeableness > 0.3) return 0;
     let wgt = 1 + Math.max(-20, aff) / 20 + (r ? r.familiarity / 50 : 0.3 * a.personality.openness);
     if (a.partnerId === o.id) wgt += 4;
+    const bond = a.divine?.bonds?.[o.id];
+    if (bond) wgt *= bond > 0 ? 4 : 1.5; // discord also breeds confrontations
     const d = Math.hypot(o.x - a.x, o.z - a.z);
     wgt *= 1.6 - d / 65;
     const recent = r && w.time - r.lastTalk < 180 ? 0.3 : 1;
@@ -473,6 +476,15 @@ export function buildOptions(w: World, a: Agent): Option[] {
     add({
       type: 'relax', label: tav ? 'Unwind at the tavern' : 'Relax by the campfire', score: 0.4 + p.extraversion * 0.3 + (w.daylight < 0.3 ? 0.1 : 0), reason: 'Free time', thought: thoughtLine(w, a, 'relax', { place: tav ? 'tavern' : 'campfire' }),
       make: () => { const s = seatAround(w, place, a, tav ? 5.5 : 3.6 + (a.id % 4) * 0.6); return mk(w, 'relax', tav ? 'Drinking at the tavern' : 'Sitting by the campfire', s.x, s.z, 60 + (a.id % 4) * 15, { targetId: place.id }); },
+    });
+  }
+
+  // A festival proclaimed by the elder.
+  if (festivalActive(w) && !sch.asleepWindow) {
+    const fire = w.campfire();
+    add({
+      type: 'relax', label: 'Celebrate at the festival', score: 1.05 + p.extraversion * 0.5 - (n.satiety < 25 ? 0.6 : 0), reason: 'The festival is on!', thought: w.rng.pick(['Music, food and dancing. What a day!', 'Everyone is at the square. I am not missing this!', 'A festival! I love this village.']),
+      make: () => { const s = seatAround(w, fire, a, 4 + (a.id % 5) * 1.3); return mk(w, 'relax', 'Celebrating at the festival', s.x, s.z, 50 + (a.id % 3) * 15, { targetId: fire.id }); },
     });
   }
 
@@ -897,7 +909,7 @@ function onWork(w: World, a: Agent, act: Action, dt: number) {
       while ((act.done ?? 0) < should) {
         if (n.amount < 1) { act.timer = act.duration; break; }
         n.amount -= 1;
-        a.inventory[act.res!] += 1;
+        a.inventory[act.res!] = Math.max(0, a.inventory[act.res!] + 1 + luckyUnit(w, a));
         act.done = (act.done ?? 0) + 1;
         a.stats.gathered++;
         if (n.kind !== 'fish' && (n.amount < 1 || Math.floor(n.amount) % 3 === 0)) w.nodesVersion++;

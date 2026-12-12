@@ -6,6 +6,8 @@ import type { Agent, Personality } from '../sim/types';
 import { useSim, useUI } from '../store';
 import { affinityLabel, clock, moodColor, needColor, roleOf, stamp } from './format';
 import { Avatar } from './Roster';
+import { DivineTab } from './DivineTab';
+import { influenceSummary } from '../sim/divine';
 
 const NEEDS: { k: keyof Agent['needs']; label: string; icon: string }[] = [
   { k: 'satiety', label: 'Food', icon: '🍞' },
@@ -23,7 +25,7 @@ const TRAITS: { k: keyof Personality; lo: string; hi: string }[] = [
   { k: 'neuroticism', lo: 'Calm', hi: 'Anxious' },
 ];
 
-type Tab = 'mind' | 'life' | 'bonds';
+type Tab = 'mind' | 'life' | 'bonds' | 'divine';
 
 export function Inspector() {
   const w = useSim();
@@ -78,9 +80,9 @@ export function Inspector() {
       </div>
 
       <div className="chip-row" style={{ paddingTop: 0 }}>
-        {(['mind', 'life', 'bonds'] as Tab[]).map((t) => (
+        {(['mind', 'life', 'bonds', 'divine'] as Tab[]).map((t) => (
           <button key={t} className={`chip ${tab === t ? 'on' : ''}`} onClick={() => setTab(t)}>
-            {t === 'mind' ? '💭 Mind' : t === 'life' ? '📋 Life' : '❤️ Bonds'}
+            {t === 'mind' ? '💭 Mind' : t === 'life' ? '📋 Life' : t === 'bonds' ? '❤️ Bonds' : '✨ Divine'}
           </button>
         ))}
         <button className="chip" style={{ marginLeft: 'auto' }} onClick={() => useUI.getState().setCameraMode('follow')}>
@@ -103,6 +105,15 @@ export function Inspector() {
                 {act?.llm ? ' ✦' : ''}
                 {a.sick ? ' · 🤒 sick' : ''}
               </div>
+              {influenceSummary(w, a).length > 0 && (
+                <div className="traits" style={{ marginTop: 6 }}>
+                  {influenceSummary(w, a).map((c) => (
+                    <span key={c} className="trait divine-chip" onClick={() => setTab('divine')}>
+                      {c}
+                    </span>
+                  ))}
+                </div>
+              )}
             </div>
             <div className="section">
               <h4>Needs</h4>
@@ -236,6 +247,8 @@ export function Inspector() {
             </div>
           </>
         )}
+
+        {tab === 'divine' && <DivineTab a={a} />}
 
         {tab === 'bonds' && (
           <>

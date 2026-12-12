@@ -32,8 +32,9 @@ npm run headless -- <seed> <days>   # run the simulation without graphics and pr
 | **Cinematic** | Press `C` for an auto-director that cuts between conversations, construction sites, workers, gatherings by the fire and island flyovers, with captions and letterbox bars. Shots avoid being blocked by buildings. |
 | **Free camera** | Drag to orbit, right-drag to pan, scroll to zoom, `WASD` to move, `QE` to rotate, `RF` to zoom, `Shift` to go faster. |
 | **Time** | `Space` pauses; `1`–`6` set the speed from 1× to 40×. One in-game hour lasts 15 s at 1×. |
-| **Chronicle** | A filterable activity log (drama, life, social, building, society, discovery, economy, weather, thoughts, work). Click an entry to fly to where it happened. |
+| **Chronicle** | A filterable activity log (divine, drama, life, social, building, society, discovery, economy, weather, thoughts, work). Click an entry to fly to where it happened. |
 | **Statistics** | Population, mood, stockpiles, treasury, Gini inequality, research, occupations and buildings over time (`G`). |
+| **Play god** | Open a villager's **✨ Divine** tab to set their luck, life difficulty and fortune, slowly reshape their personality, send a contagious fever or heal them, and kindle or sour a bond. The **✨** panel (`M`) holds miracles: wished-for weather, blessed or blighted harvests, a festival and newcomers arriving by boat. Every effect unfolds over hours or days, and villagers notice and gossip about the "omens". Time stops at every birth so you can choose the baby's talent, which shapes their personality and the trade they take up when they grow up (this can be switched off in Settings). |
 | **Persistence** | The world autosaves to localStorage every 20 s and when the tab closes. Settings can export or import a JSON backup, or generate a new world from a seed. |
 
 ## How the simulation works
@@ -44,6 +45,7 @@ npm run headless -- <seed> <days>   # run the simulation without graphics and pr
 - **Needs and utility AI** (`ai.ts`): every decision scores all available options (eat, buy, forage, sleep, work at a trade, deliver materials, help build, socialise, gift food, shelter from rain, relax, and occasionally steal). Scores combine needs, Big-Five personality, time of day, weather, stockpiles and prices, plus a little noise. The top six are kept for the decision breakdown. Urgent needs interrupt the current task.
 - **Economy**: a communal storehouse buys goods at supply-driven prices and sells food and tools, with storage caps and pay scaled by treasury health. There are wages, a daily tax set by the elder's temperament, welfare rations, a market with merchant commission, informal peddling, tool wear and food spoilage. When the store fills up, workers switch to whatever is scarce, help on building sites, or take a day off.
 - **Society** (`social.ts`): conversations have topics (gossip, work, romance, arguments, jokes, philosophy…), a tone and outcomes that change affinity, spread opinions, form friendships and rivalries, and lead to romance, moving in and children. An elected elder plans construction projects. Shared knowledge unlocks techs: Toolmaking → Irrigation → Commerce → Brewing → Writing → Navigation → Sculpture, which unlock new buildings.
+- **Divine influence** (`divine.ts`): the god's powers are hourly nudges, not instant edits. Luck adds or loses gathered units and triggers small strokes of fortune; difficulty scales how fast needs drain and how much work pays; fortune brings occasional gains or losses; hearts drift about 0.005 per hour towards a target; bonds move affinity about one point per hour; fevers incubate for 4–10 h (spreading through conversations and shared homes), last 30–54 h and can kill the old and weak, and leave immunity behind.
 - **Life**: children grow up and take the most-needed job, adults age and eventually die, and homes fill up as the village grows (up to 80 people).
 
 ## Claude character intelligence (optional)
@@ -66,7 +68,7 @@ Details:
 ## Project layout
 
 ```
-src/sim/      simulation: world, terrain, pathfinding, ai, social, thoughts, data, llm (optional Claude layer)
+src/sim/      simulation: world, terrain, pathfinding, ai, social, thoughts, divine (god powers), data, llm (optional Claude layer)
 src/render/   3D: environment & sky, terrain, water, vegetation, buildings, characters, weather FX, camera rig, overlays
 src/ui/       HUD: top bar, controls, inspector, roster, chronicle, stats, settings, help, bubbles, toasts
 src/simHost.ts   owns the World, steps it from the render loop, autosaves

@@ -220,3 +220,28 @@ kbd { font-family: ui-monospace, monospace; font-size: 11px; padding: 1px 6px; b
   .btn { padding: 6px 8px; }
   .topbar .hide-sm { display: none; }
 }
+
+/* ---------- Divine powers */
+.divine-chip { background: rgba(180,140,255,0.16); color: #dccbff; cursor: default; }
+.divine-seg { flex-wrap: wrap; }
+.divine-seg .btn.on { background: rgba(180,140,255,0.22); color: #e3d5ff; }
+.heart-grid { display: grid; gap: 4px; }
+.heart-row { display: grid; grid-template-columns: 96px 1fr 96px 24px; align-items: center; gap: 6px; }
+.heart-row .btn { font-size: 10.5px; padding: 3px 4px; overflow: hidden; text-overflow: ellipsis; }
+.heart-row .btn:last-of-type:not(.icon-x) { text-align: right; }
+.heart-row .icon-x { padding: 2px 0; }
+.heart-bar { position: relative; height: 6px; }
+.heart-bar .cur { position: absolute; top: 0; width: 8px; height: 6px; border-radius: 3px; background: #b48cff; }
+.heart-bar .goal { position: absolute; top: -3px; width: 2px; height: 12px; border-radius: 1px; background: #f0b54a; box-shadow: 0 0 6px #f0b54a; }
+.rel .btn.small { margin-left: auto; padding: 1px 6px; }
+.talent-backdrop { position: absolute; inset: 0; background: radial-gradient(ellipse at center, rgba(40,20,70,0.35), rgba(5,5,15,0.6)); display: grid; place-items: center; z-index: 20; animation: fadein 0.6s; }
+.talent-modal { position: relative; top: auto; left: auto; transform: none; width: min(820px, calc(100vw - 24px)); max-height: calc(100vh - 40px); padding: 14px 10px; border-color: rgba(180,140,255,0.4); box-shadow: 0 0 60px rgba(180,140,255,0.25), var(--shadow); }
+.talent-head { display: flex; gap: 14px; align-items: center; padding: 4px 12px 10px; }
+.talent-star { font-size: 36px; filter: drop-shadow(0 0 12px rgba(240,200,120,0.8)); animation: pulse 2.4s ease-in-out infinite; }
+@keyframes pulse { 50% { transform: scale(1.12); } }
+.talent-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; padding: 4px 12px 8px; }
+.talent-card { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 8px; text-align: left; padding: 9px 10px; border-radius: 12px; border: 1px solid var(--line); background: rgba(255,255,255,0.04); color: var(--text); cursor: pointer; transition: background 0.15s, border-color 0.15s, transform 0.15s; }
+.talent-card:hover { background: rgba(180,140,255,0.14); border-color: rgba(180,140,255,0.5); transform: translateY(-1px); }
+.talent-card .ti { grid-row: 1 / 3; font-size: 24px; align-self: center; }
+.talent-card b { font-size: 13px; }
+.talent-card small { color: var(--muted); font-size: 11px; line-height: 1.35; }

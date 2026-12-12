@@ -3,12 +3,20 @@ import type { LogCat, LogEntry } from '../sim/types';
 import { savePref, useSim, useUI } from '../store';
 import { CAT_ICON, CAT_LABEL, stamp } from './format';
 
-const ALL: LogCat[] = ['drama', 'life', 'social', 'build', 'society', 'discovery', 'economy', 'weather', 'mind', 'work'];
+const ALL: LogCat[] = ['divine', 'drama', 'life', 'social', 'build', 'society', 'discovery', 'economy', 'weather', 'mind', 'work'];
 
 function loadFilter(): LogCat[] {
   try {
     const v = localStorage.getItem('aldermoor.pref.logcats');
-    if (v) return JSON.parse(v);
+    if (v) {
+      const cats = JSON.parse(v) as LogCat[];
+      // 'divine' was added later: show it to players who saved a filter before it existed.
+      if (!cats.includes('divine') && !localStorage.getItem('aldermoor.pref.logcats.divine')) {
+        cats.unshift('divine');
+        localStorage.setItem('aldermoor.pref.logcats.divine', '1');
+      }
+      return cats;
+    }
   } catch {
     /* ignore */
   }

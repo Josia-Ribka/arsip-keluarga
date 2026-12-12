@@ -50,6 +50,9 @@ export function Controls() {
         <button className={`btn icon-btn ${ui.showBubbles ? 'on' : ''}`} title="Speech bubbles (B)" onClick={ui.toggleBubbles}>
           💬
         </button>
+        <button className={`btn icon-btn ${ui.panel === 'divine' ? 'on' : ''}`} title="Divine powers (M)" onClick={() => ui.setPanel('divine')}>
+          ✨
+        </button>
         <button className={`btn icon-btn ${ui.panel === 'stats' ? 'on' : ''}`} title="Statistics (G)" onClick={() => ui.setPanel('stats')}>
           📊
         </button>

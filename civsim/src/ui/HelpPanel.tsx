@@ -11,7 +11,7 @@ export function HelpPanel() {
       </div>
       <div className="note" style={{ fontSize: 13, color: 'var(--muted)' }}>
         Fifty villagers live on this island. Each has a personality, a trade, needs, coins, friendships and a daily routine, and decides what to do on their own: gather, farm, fish, build, trade, research,
-        gossip, fall in love, raise children and elect an elder. You are an observer — watch, inspect, and see what society they make.
+        gossip, fall in love, raise children and elect an elder. Watch them, inspect them, and, if you like, play god.
       </div>
       <div className="help-grid">
         <b>Camera</b>
@@ -37,6 +37,11 @@ export function HelpPanel() {
         <span>Click an entry to fly to where it happened.</span>
         <b>Saving</b>
         <span>The world autosaves in your browser every 20 seconds and when you close the tab. Export or import a backup from Settings.</span>
+        <b>✨ Divine</b>
+        <span>
+          You are this island's god. Open a villager's <b>✨ Divine</b> tab to set their luck, life difficulty and fortune, slowly reshape their heart, send a fever or heal, and kindle or sour a bond. The <kbd>M</kbd> panel
+          holds miracles: weather, harvests, festivals and newcomers. Nothing is instant: your hand works over hours and days, and villagers start whispering about the signs. Time stops at every birth so you can choose the baby's gift.
+        </span>
         <b>Claude</b>
         <span>Optional: add an Anthropic API key in Settings to give villagers Claude-written thoughts, dialogue and decisions.</span>
       </div>

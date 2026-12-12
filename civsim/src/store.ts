@@ -4,7 +4,7 @@ import { host } from './simHost';
 
 export type CameraMode = 'orbit' | 'follow' | 'cinematic';
 export type Quality = 'low' | 'medium' | 'high';
-export type Panel = 'none' | 'stats' | 'settings' | 'help';
+export type Panel = 'none' | 'stats' | 'settings' | 'help' | 'divine';
 
 const loadPref = <T,>(k: string, d: T): T => {
   try {

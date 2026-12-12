@@ -1,5 +1,6 @@
 import { BUILDINGS, OCCUPATIONS, WEATHER_LABEL } from './data';
 import { clamp } from './rng';
+import { onMeet } from './divine';
 import type { Agent, Conversation } from './types';
 import type { World } from './world';
 
@@ -26,6 +27,7 @@ export function tryStartConversation(w: World, a: Agent, b: Agent): boolean {
   }
   // Interrupt b politely.
   w.cancelAction(b);
+  onMeet(w, a, b);
   const c = createConversation(w, a, b);
   w.state.conversations.push(c);
   const mid = { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 };
@@ -100,7 +102,8 @@ function chooseTopic(w: World, a: Agent, b: Agent): { topic: string; about?: num
     }
     if (best != null) return { topic: 'gossip', about: best };
   }
-  const recent = [...w.state.log].reverse().find((e) => e.important && w.time - e.t < 720 && e.cat !== 'weather');
+  const recent = [...w.state.log].reverse().find((e) => e.important && w.time - e.t < 720 && e.cat !== 'weather' && e.cat !== 'divine');
+  const omen = [...(w.state.divine?.omens ?? [])].reverse().find((o) => w.time - o.t < 2 * 1440 && o.about !== a.id && o.about !== b.id);
   const opts: [string, number][] = [
     ['work', 2],
     ['weather', w.isRaining || w.state.weather === 'fog' || w.state.weather === 'snow' ? 2 : 0.6],
@@ -109,8 +112,10 @@ function chooseTopic(w: World, a: Agent, b: Agent): { topic: string; about?: num
     ['philosophy', a.personality.openness > 0.6 && b.personality.openness > 0.5 ? 1.5 : 0.1],
     ['personal', ra.affinity > 30 ? 2 : 0.5],
     ['news', recent ? 1.5 : 0],
+    ['omen', omen ? 2.2 : 0],
   ];
   const t = r.weighted(opts, (o) => o[1]);
+  if (t?.[0] === 'omen' && omen) return { topic: 'omen', about: omen.about };
   return { topic: t ? t[0] : 'work' };
 }
 
@@ -227,8 +232,17 @@ function writeLines(w: World, a: Agent, b: Agent, topic: string, tone: Conversat
         say(B, 'Not much, honestly.');
       }
       break;
+    case 'omen': {
+      const o = [...(w.state.divine?.omens ?? [])].reverse().find((x) => w.time - x.t < 2 * 1440 && x.about !== a.id && x.about !== b.id);
+      say(A, o ? pick([`Have you noticed? ${o.text[0].toUpperCase()}${o.text.slice(1)}.`, `People are saying ${o.text}.`, `I can't stop thinking about it... ${o.text}.`]) : 'Strange days, aren\'t they?');
+      if (b.personality.openness > 0.55) say(B, pick(['Someone up there is watching us, I am sure of it.', 'The gods are speaking. We should listen.', 'It is a sign. I just know it.']));
+      else if (b.personality.neuroticism > 0.6) say(B, pick(['It frightens me. What comes next?', 'I don\'t like it. Not one bit.']));
+      else say(B, pick(['Just chance, surely.', 'Odd. Very odd.', 'Well, stranger things have happened. Maybe.']));
+      say(A, pick(['Let us hope the heavens stay kind to us.', 'Whatever it is, I will be keeping an eye out.', 'We live in strange times.']));
+      break;
+    }
     case 'news': {
-      const recent = [...w.state.log].reverse().find((e) => e.important && w.time - e.t < 720 && e.cat !== 'weather');
+      const recent = [...w.state.log].reverse().find((e) => e.important && w.time - e.t < 720 && e.cat !== 'weather' && e.cat !== 'divine');
       say(A, recent ? `Did you hear? ${recent.text}` : 'Anything new?');
       say(B, pick(['I did! What a time to be alive.', 'No! Really?', 'Word travels fast around here.']));
       say(A, pick(['This village is changing fast.', 'Exciting times.']));
@@ -379,7 +393,7 @@ export function topicLabel(c: Conversation, w: World) {
       greeting: 'getting to know each other', work: 'work', weather: 'the weather', town: 'village affairs', joke: 'silly jokes',
       philosophy: 'the meaning of it all', personal: 'how they really feel', romance: 'their feelings for each other',
       play: 'make-believe', family: 'growing up',
-      gossip: about ? about.name : 'the neighbours', news: 'the latest news', help: 'hard times', argument: 'old grievances',
+      gossip: about ? about.name : 'the neighbours', news: 'the latest news', help: 'hard times', argument: 'old grievances', omen: about ? `strange signs around ${about.name}` : 'strange signs from the heavens',
     } as Record<string, string>
   )[c.topic] ?? c.topic;
 }
